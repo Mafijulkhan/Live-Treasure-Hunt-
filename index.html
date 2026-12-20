@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Live Treasure Hunt</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body, html { width: 100%; height: 100%; background: #f3f4f8; color: #1f2937; overflow: hidden; }
+
+    /* লগইন স্ক্রিন */
+    #authOverlay {
+      position: fixed; inset: 0; background: linear-gradient(135deg, #1e1b4b, #4318ff);
+      z-index: 60; display: flex; justify-content: center; align-items: center; padding: 16px; overflow-y: auto;
+    }
+    .auth-card {
+      background: #fff; border-radius: 20px; padding: 22px; max-width: 400px; width: 100%;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.35);
+    }
+    .lang-bar { display: flex; justify-content: center; gap: 6px; margin-bottom: 14px; }
+    .lang-btn {
+      border: 1px solid #cbd5e1; background: #f8fafc; padding: 5px 11px; border-radius: 14px;
+      font-size: 12px; font-weight: 700; cursor: pointer; color: #334155;
+    }
+    .lang-btn.active { background: #4318ff; color: #fff; border-color: #4318ff; }
+
+    .auth-card h2 { text-align: center; color: #1e1b4b; font-size: 20px; margin-bottom: 4px; }
+    .auth-sub { text-align: center; font-size: 12.5px; color: #64748b; margin-bottom: 14px; }
+
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .auth-tab {
+      padding: 9px; border: 1px solid #e2e8f0; background: #f1f5f9; border-radius: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer; color: #475569;
+    }
+    .auth-tab.active { background: #4318ff; color: #fff; border-color: #4318ff; }
+
+    .inp {
+      width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 10px;
+      font-size: 14px; margin-bottom: 10px;
+    }
+    .btn-full {
+      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 14.5px;
+      font-weight: 700; cursor: pointer; margin-top: 4px;
+    }
+    .btn-purple { background: #4318ff; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+    .btn-outline { background: #e2e8f0; color: #1f2937; text-decoration: none; }
+    .err-msg { color: #dc2626; font-size: 12.5px; margin-bottom: 8px; text-align: center; min-height: 16px; }
+
+    /* মেইন অ্যাপ */
+    .top-bar {
+      position: fixed; top: 0; left: 0; right: 0; height: 60px;
+      background: linear-gradient(135deg, #4318ff, #6b21a8); color: #fff;
+      padding: 0 12px; display: flex; justify-content: space-between; align-items: center;
+      z-index: 20; box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+    }
+    .brand h1 { font-size: 15px; font-weight: 700; }
+    .player-sub { font-size: 11.5px; color: #fde047; cursor: pointer; }
+    .top-pills { display: flex; gap: 6px; align-items: center; }
+    .pill-btn {
+      background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3);
+      color: #fff; padding: 5px 9px; border-radius: 16px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .pill-vip { background: linear-gradient(135deg, #f59e0b, #d97706); border-color: #fde047; }
+    .lang-select {
+      background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 5px 6px;
+      border-radius: 10px; font-size: 11.5px; font-weight: 700;
+    }
+    .lang-select option { color: #111; }
+
+    .tab-page { display: none; position: fixed; top: 60px; bottom: 64px; left: 0; right: 0; overflow-y: auto; background: #f3f4f8; }
+    .tab-page.active { display: block; }
+    #tabHome { overflow: hidden; }
+    #map { width: 100%; height: 100%; }
+
+    .clue-card {
+      position: absolute; top: 10px; left: 12px; right: 12px; background: rgba(255,255,255,0.96);
+      border-radius: 14px; padding: 12px 14px; z-index: 10; box-shadow: 0 6px 20px rgba(0,0,0,0.18); border-left: 5px solid #f59e0b;
+    }
+    .clue-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .clue-title { font-size: 13px; font-weight: 700; color: #d97706; }
+    .loot-badge { background: #4318ff; color: #fff; font-size: 11px; padding: 3px 9px; border-radius: 12px; font-weight: 700; }
+    .clue-text { font-size: 13.5px; color: #1f2937; line-height: 1.4; margin-bottom: 5px; }
+    .prize-line { font-size: 12.5px; font-weight: 700; color: #2563eb; margin-bottom: 5px; }
+    .status-line { font-size: 12.5px; font-weight: 700; padding-top: 6px; border-top: 1px solid #e5e7eb; color: #4318ff; }
+    .status-error { color: #dc2626; }
+    .status-ready { color: #16a34a; }
+
+    .map-bottom-bar { position: absolute; bottom: 14px; left: 12px; right: 12px; display: flex; gap: 8px; z-index: 10; }
+    #collectBtn {
+      flex: 1; padding: 14px 12px; border: none; border-radius: 14px; font-size: 14.5px;
+      font-weight: 700; color: #fff; background: #9ca3af; cursor: not-allowed; box-shadow: 0 6px 15px rgba(0,0,0,0.25);
+    }
+    #collectBtn.active { background: linear-gradient(135deg, #f97316, #ea580c); cursor: pointer; }
+    .scan-fab { background: #1e293b; color: #fff; border: none; border-radius: 14px; padding: 0 15px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+
+    .page-pad { padding: 14px; max-width: 600px; margin: 0 auto; }
+    .section-title { font-size: 16px; font-weight: 700; color: #1e1b4b; margin-bottom: 12px; }
+    .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); border: 1px solid #e5e7eb; }
+    .card h3 { font-size: 15px; color: #111827; margin-bottom: 5px; }
+    .card p { font-size: 13px; color: #4b5563; line-height: 1.4; margin-bottom: 10px; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .point-tag { background: #ede9fe; color: #5b21b6; padding: 4px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+    .vip-tag { background: #fef3c7; color: #b45309; padding: 3px 8px; border-radius: 8px; font-size: 11px; font-weight: 700; }
+    .btn-sm { border: none; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-disabled { background: #d1d5db; color: #6b7280; cursor: not-allowed; }
+
+    .wallet-hero { background: linear-gradient(135deg, #1e1b4b, #4318ff); color: #fff; border-radius: 18px; padding: 20px; margin-bottom: 16px; }
+    .wallet-hero .balance { font-size: 32px; font-weight: 800; margin: 6px 0 12px; color: #fde047; }
+    .wallet-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .w-stat { background: rgba(255,255,255,0.14); padding: 10px; border-radius: 12px; font-size: 12.5px; }
+
+    .history-item {
+      display: flex; justify-content: space-between; align-items: center; padding: 10px 12px;
+      background: #fff; border-radius: 12px; margin-bottom: 8px; border: 1px solid #e5e7eb; font-size: 13px;
+    }
+    .amt-plus { color: #16a34a; font-weight: 700; }
+    .amt-minus { color: #dc2626; font-weight: 700; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 64px; background: #fff;
+      border-top: 1px solid #e5e7eb; display: grid; grid-template-columns: repeat(4, 1fr); z-index: 20;
+    }
+    .nav-btn {
+      background: none; border: none; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; font-size: 11.5px; font-weight: 600; color: #6b7280; cursor: pointer; gap: 3px;
+    }
+    .nav-btn span.ico { font-size: 19px; }
+    .nav-btn.active { color: #4318ff; font-weight: 700; }
+
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      z-index: 50; justify-content: center; align-items: center; padding: 16px;
+    }
+    .modal-box { background: #fff; border-radius: 18px; padding: 20px; max-width: 400px; width: 100%; max-height: 85vh; overflow-y: auto; }
+    .modal-box h2 { font-size: 18px; color: #1e1b4b; margin-bottom: 12px; text-align: center; }
+    #qr-reader { width: 100%; border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- লগইন ও রেজিস্ট্রেশন স্ক্রিন -->
+  <div id="authOverlay">
+    <div class="auth-card">
+      <div class="lang-bar">
+        <button class="lang-btn active" data-lang="en" onclick="setLanguage('en')">English</button>
+        <button class="lang-btn" data-lang="bn" onclick="setLanguage('bn')">বাংলা</button>
+        <button class="lang-btn" data-lang="hi" onclick="setLanguage('hi')">हिन्दी</button>
+      </div>
+
+      <h2 data-i18n="appTitle">🗺️ Live Treasure Hunt</h2>
+      <p class="auth-sub" data-i18n="loginSub">Sign in to join the live map hunt</p>
+
+      <input type="text" id="authNameInput" class="inp" maxlength="40" data-i18n-ph="namePh" placeholder="Player Name (for new account)" />
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabBtnEmail" onclick="switchAuthMethod('email')" data-i18n="emailTab">📧 Email</button>
+        <button class="auth-tab" id="tabBtnPhone" onclick="switchAuthMethod('phone')" data-i18n="phoneTab">📱 Phone OTP</button>
+      </div>
+
+      <!-- ইমেইল লগইন -->
+      <div id="emailAuthBox">
+        <input type="email" id="emailInput" class="inp" data-i18n-ph="emailPh" placeholder="Email address" />
+        <input type="password" id="passInput" class="inp" data-i18n-ph="passPh" placeholder="Password (min 6 chars)" />
+        <div class="err-msg" id="authErrEmail"></div>
+        <button class="btn-full btn-purple" onclick="loginWithEmail()" data-i18n="signInBtn">Sign In</button>
+        <button class="btn-full btn-outline" onclick="registerWithEmail()" data-i18n="signUpBtn">Create New Account</button>
+      </div>
+
+      <!-- ফোন OTP লগইন -->
+      <div id="phoneAuthBox" style="display:none;">
+        <input type="tel" id="phoneInput" class="inp" data-i18n-ph="phonePh" placeholder="+919876543210" />
+        <div id="recaptcha-container" style="display:flex;justify-content:center;margin-bottom:10px;"></div>
+        <div id="otpStepBox" style="display:none;">
+          <input type="number" id="otpInput" class="inp" data-i18n-ph="otpPh" placeholder="Enter 6-digit OTP" />
+          <button class="btn-full btn-green" onclick="verifyPhoneOtp()" data-i18n="verifyOtpBtn">✅ Verify & Login</button>
+        </div>
+        <div class="err-msg" id="authErrPhone"></div>
+        <button class="btn-full btn-purple" id="sendOtpBtn" onclick="sendPhoneOtp()" data-i18n="sendOtpBtn">📩 Send OTP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- হেডার -->
+  <div class="top-bar">
+    <div class="brand">
+      <h1 data-i18n="brandShort">🗺️ Treasure Hunt</h1>
+      <div class="player-sub" onclick="openNameModal()">👤 <span id="playerNameDisplay">Player</span> ✏️</div>
+    </div>
+    <div class="top-pills">
+      <select class="lang-select" id="headerLangSelect" onchange="setLanguage(this.value)">
+        <option value="en">EN</option>
+        <option value="bn">বাং</option>
+        <option value="hi">हि</option>
+      </select>
+      <button class="pill-btn" id="vipBadgeBtn" onclick="openSubModal()">👑 VIP</button>
+      <button class="pill-btn" onclick="switchTab('tabWallet')">💰 <span id="headerPoints">0</span></button>
+    </div>
+  </div>
+
+  <!-- ১. হোম -->
+  <div id="tabHome" class="tab-page active">
+    <div class="clue-card">
+      <div class="clue-header">
+        <div class="clue-title" data-i18n="nearestLootTitle">💡 Nearest Hidden Loot</div>
+        <div class="loot-badge"><span data-i18n="liveLbl">Live</span>: <span id="activeLootCount">0</span></div>
+      </div>
+      <div class="clue-text" id="clueText">Loading...</div>
+      <div class="prize-line" id="prizeText"></div>
+      <div class="status-line" id="statusText">📡 Checking GPS...</div>
+    </div>
+    <div id="map"></div>
+    <div class="map-bottom-bar">
+      <button id="collectBtn" disabled onclick="handleLootAction()" data-i18n="waitBtn">Please wait...</button>
+      <button class="scan-fab" onclick="openQrScanner()" data-i18n="scanBtn">📷 Scan</button>
+    </div>
+  </div>
+
+  <!-- ২. টাস্ক -->
+  <div id="tabTasks" class="tab-page">
+    <div class="page-pad">
+      <div class="section-title" data-i18n="tasksHeading">📋 Daily & Special Tasks</div>
+      <div id="tasksList"></div>
+    </div>
+  </div>
+
+  <!-- ৩. ওয়ালেট -->
+  <div id="tabWallet" class="tab-page">
+    <div class="page-pad">
+      <div class="wallet-hero">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:13px;opacity:0.85;" data-i18n="walletBalanceLbl">Your Wallet Balance</span>
+          <span id="walletVipStatus" style="font-size:12px;background:rgba(255,255,255,0.2);padding:3px 9px;border-radius:12px;">🆓 Free</span>
+        </div>
+        <div class="balance"><span id="walletBalance">0</span> <span data-i18n="ptsWord">Pts</span></div>
+        <div class="wallet-stats">
+          <div class="w-stat">🎁 <span data-i18n="lootsWonLbl">Loots</span>: <b id="statLootsWon">0</b></div>
+          <div class="w-stat">✅ <span data-i18n="tasksDoneLbl">Tasks</span>: <b id="statTasksDone">0</b></div>
+        </div>
+      </div>
+
+      <div class="card" style="background:#fffbeb;border-color:#fde68a;">
+        <h3 data-i18n="vipPassTitle">👑 VIP Social Game Pass</h3>
+        <p id="subStatusDesc" style="margin-bottom:8px;">Unlock VIP loots & tasks.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-sm btn-gold" onclick="openSubModal()" data-i18n="viewPlansBtn">View Plans</button>
+          <button class="btn-sm btn-outline" style="color:#dc2626;" onclick="logoutUser()" data-i18n="logoutBtn">🚪 Logout</button>
+        </div>
+      </div>
+
+      <div class="section-title" data-i18n="historyHeading">📜 Point History</div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- ৪. রিওয়ার্ড -->
+  <div id="tabRewards" class="tab-page">
+    <div class="page-pad">
+      <div class="section-title" data-i18n="rewardsHeading">🎁 Rewards Store (Coupons & Vouchers)</div>
+      <div id="rewardsList"></div>
+      <div class="section-title" style="margin-top:18px;" data-i18n="myRedeemsHeading">🧾 My Redemptions</div>
+      <div id="myRedemptionsList"></div>
+    </div>
+  </div>
+
+  <!-- বটম নেভ -->
+  <div class="bottom-nav">
+    <button class="nav-btn active" data-tab="tabHome" onclick="switchTab('tabHome')"><span class="ico">🏠</span><span data-i18n="navHome">Home</span></button>
+    <button class="nav-btn" data-tab="tabTasks" onclick="switchTab('tabTasks')"><span class="ico">📋</span><span data-i18n="navTasks">Tasks</span></button>
+    <button class="nav-btn" data-tab="tabWallet" onclick="switchTab('tabWallet')"><span class="ico">💰</span><span data-i18n="navWallet">Wallet</span></button>
+    <button class="nav-btn" data-tab="tabRewards" onclick="switchTab('tabRewards')"><span class="ico">🎁</span><span data-i18n="navRewards">Rewards</span></button>
+  </div>
+
+  <!-- নাম মডাল -->
+  <div class="modal-overlay" id="nameModal">
+    <div class="modal-box">
+      <h2 data-i18n="editNameTitle">✏️ Player Name</h2>
+      <input type="text" id="playerNameInput" class="inp" maxlength="40" />
+      <button class="btn-full btn-purple" onclick="savePlayerName()" data-i18n="saveBtn">Save</button>
+      <button class="btn-full btn-outline" onclick="closeModal('nameModal')" data-i18n="closeBtn">Close</button>
+    </div>
+  </div>
+
+  <!-- সাবস্ক্রিপশন মডাল -->
+  <div class="modal-overlay" id="subModal">
+    <div class="modal-box">
+      <h2 data-i18n="vipPassTitle">👑 VIP Social Game Pass</h2>
+      <p id="subModalStatus" style="font-size:13px;color:#4b5563;text-align:center;margin-bottom:12px;"></p>
+      <div id="subPlansList"></div>
+      <div class="section-title" style="font-size:14px;margin-top:12px;" data-i18n="mySubReqsTitle">My Requests</div>
+      <div id="mySubReqList"></div>
+      <button class="btn-full btn-outline" onclick="closeModal('subModal')" data-i18n="closeBtn">Close</button>
+    </div>
+  </div>
+
+  <!-- QR স্ক্যান মডাল -->
+  <div class="modal-overlay" id="scanModal">
+    <div class="modal-box">
+      <h2 data-i18n="scanTitle">📷 Scan Gift Box QR</h2>
+      <div id="qr-reader"></div>
+      <input type="text" id="manualQrInput" class="inp" data-i18n-ph="qrPh" placeholder="Or enter secret code" />
+      <button class="btn-full btn-green" onclick="submitManualQr()" data-i18n="verifyCodeBtn">✅ Verify Code</button>
+      <button class="btn-full btn-outline" onclick="closeQrScanner()" data-i18n="closeBtn">Close</button>
+    </div>
+  </div>
+
+  <!-- জয় মডাল -->
+  <div class="modal-overlay" id="winModal">
+    <div class="modal-box" style="text-align:center;">
+      <h2 style="color:#16a34a;" data-i18n="congratsTitle">🎉 Congratulations!</h2>
+      <p id="winMessage" style="font-size:15px;color:#374151;margin:12px 0;line-height:1.5;"></p>
+      <button class="btn-full btn-purple" onclick="closeModal('winModal')" data-i18n="awesomeBtn">Awesome!</button>
+    </div>
+  </div>
+
+  <script>
+    window.mapApiReady = false;
+    window.initMap = function () { window.mapApiReady = true; if (window.bootApp) window.bootApp(); };
+  </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+      RecaptchaVerifier, signInWithPhoneNumber, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDoc, setDoc, addDoc, onSnapshot,
+      runTransaction, query, where, orderBy, limit, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    // ============ এখানে আপনার Firebase Config বসান ============
+    const firebaseConfig = {
+      apiKey: "YOUR_FIREBASE_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.firebasestorage.app",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+    // ==========================================================
+
+    const I18N = {
+      en: {
+        appTitle: "🗺️ Live Treasure Hunt", brandShort: "🗺️ Treasure Hunt",
+        loginSub: "Sign in with Email or Phone OTP to play",
+        namePh: "Player Name (for new account)", emailTab: "📧 Email", phoneTab: "📱 Phone OTP",
+        emailPh: "Email address", passPh: "Password (min 6 chars)",
+        signInBtn: "Sign In", signUpBtn: "Create New Account",
+        phonePh: "Phone (+919876543210)", otpPh: "Enter 6-digit OTP",
+        sendOtpBtn: "📩 Send OTP", verifyOtpBtn: "✅ Verify & Login",
+        nearestLootTitle: "💡 Nearest Hidden Loot", liveLbl: "Live",
+        waitBtn: "Please wait...", scanBtn: "📷 Scan",
+        tasksHeading: "📋 Daily & Special Tasks", walletBalanceLbl: "Your Wallet Balance",
+        ptsWord: "Pts", lootsWonLbl: "Loots", tasksDoneLbl: "Tasks",
+        vipPassTitle: "👑 VIP Social Game Pass", viewPlansBtn: "View Plans", logoutBtn: "🚪 Logout",
+        historyHeading: "📜 Point History", rewardsHeading: "🎁 Rewards Store (Coupons & Vouchers)",
+        myRedeemsHeading: "🧾 My Redemptions", navHome: "Home", navTasks: "Tasks",
+        navWallet: "Wallet", navRewards: "Rewards", editNameTitle: "✏️ Player Name",
+        saveBtn: "Save", closeBtn: "Close", mySubReqsTitle: "My Requests",
+        scanTitle: "📷 Scan Gift Box QR", qrPh: "Or enter secret code", verifyCodeBtn: "✅ Verify Code",
+        congratsTitle: "🎉 Congratulations!", awesomeBtn: "Awesome!",
+        noActiveLoot: "No active loots right now. Check Tasks to earn points!",
+        waitingLoot: "⏳ Waiting for new loots...", noLootBtn: "No Live Loot",
+        vipLocked: "🔒 VIP Subscribers Only!", unlockVipBtn: "👑 Get VIP Pass",
+        searchingGps: "📡 Finding your GPS...", nearLoot: "✅ Great! Near loot",
+        collectQrBtn: "📷 Scan QR to Collect!", collectBtn: "🎁 Collect Loot!",
+        moveCloser: "Move closer", distLbl: "Distance",
+        freePlan: "🆓 Free", vipActive: "✅ Your VIP Pass is Active!",
+        vipDescFree: "Get a VIP Pass for exclusive social game loots & tasks (no cash prizes).",
+        noTasks: "No tasks available.", claimBtn: "✅ Claim", doneBtn: "✓ Done",
+        noHistory: "No transactions yet.", noRewards: "No rewards yet.",
+        redeemBtn: "Redeem", costLbl: "Cost", pendingLbl: "⏳ Pending",
+        approvedLbl: "✅ Delivered", activeLbl: "✅ Active", rejectedLbl: "❌ Rejected"
+      },
+      bn: {
+        appTitle: "🗺️ লাইভ ট্রেজার হান্ট", brandShort: "🗺️ ট্রেজার হান্ট",
+        loginSub: "খেলতে ইমেইল অথবা ফোন নম্বর OTP দিয়ে লগইন করুন",
+        namePh: "আপনার নাম লিখুন (নতুন অ্যাকাউন্টের জন্য)", emailTab: "📧 ইমেইল", phoneTab: "📱 ফোন OTP",
+        emailPh: "ইমেইল ঠিকানা", passPh: "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)",
+        signInBtn: "লগইন করুন", signUpBtn: "নতুন অ্যাকাউন্ট বানান",
+        phonePh: "ফোন নম্বর (+919876543210)", otpPh: "৬ সংখ্যার OTP দিন",
+        sendOtpBtn: "📩 OTP পাঠান", verifyOtpBtn: "✅ OTP যাচাই ও লগইন",
+        nearestLootTitle: "💡 সবচেয়ে কাছের হিডেন লুট", liveLbl: "লাইভ",
+        waitBtn: "অপেক্ষা করুন...", scanBtn: "📷 স্ক্যান",
+        tasksHeading: "📋 ডেইলি ও স্পেশাল টাস্ক", walletBalanceLbl: "আপনার ওয়ালেট ব্যালেন্স",
+        ptsWord: "পয়েন্ট", lootsWonLbl: "লুট জয়", tasksDoneLbl: "টাস্ক",
+        vipPassTitle: "👑 VIP সোশ্যাল গেম পাস", viewPlansBtn: "প্ল্যান দেখুন", logoutBtn: "🚪 লগআউট",
+        historyHeading: "📜 পয়েন্ট হিস্ট্রি", rewardsHeading: "🎁 রিওয়ার্ড স্টোর (কুপন ও ভাউচার)",
+        myRedeemsHeading: "🧾 আমার রিডিম স্ট্যাটাস", navHome: "হোম", navTasks: "টাস্ক",
+        navWallet: "ওয়ালেট", navRewards: "রিওয়ার্ড", editNameTitle: "✏️ প্লেয়ারের নাম",
+        saveBtn: "সেভ করুন", closeBtn: "বন্ধ করুন", mySubReqsTitle: "আমার রিকোয়েস্ট",
+        scanTitle: "📷 গিফট বক্স QR স্ক্যান", qrPh: "অথবা গোপন কোড লিখুন", verifyCodeBtn: "✅ কোড যাচাই করুন",
+        congratsTitle: "🎉 অভিনন্দন!", awesomeBtn: "দারুণ!",
+        noActiveLoot: "এই মুহূর্তে কোনো লাইভ লুট নেই। টাস্ক থেকে পয়েন্ট আয় করুন!",
+        waitingLoot: "⏳ নতুন লুটের অপেক্ষায়...", noLootBtn: "কোনো লাইভ লুট নেই",
+        vipLocked: "🔒 শুধুমাত্র VIP মেম্বারদের জন্য!", unlockVipBtn: "👑 VIP পাস নিন",
+        searchingGps: "📡 আপনার GPS খোঁজা হচ্ছে...", nearLoot: "✅ দারুণ! লুটের খুব কাছে",
+        collectQrBtn: "📷 QR স্ক্যান করে লুট নিন!", collectBtn: "🎁 লুট কালেক্ট করুন!",
+        moveCloser: "আরও কাছে যান", distLbl: "দূরত্ব",
+        freePlan: "🆓 ফ্রি", vipActive: "✅ আপনার VIP পাস সক্রিয় আছে!",
+        vipDescFree: "সব VIP লুট ও টাস্ক আনলক করতে পাস নিন (কোনো ক্যাশ পুরস্কার নয়)।",
+        noTasks: "কোনো টাস্ক নেই।", claimBtn: "✅ ক্লেইম", doneBtn: "✓ সম্পন্ন",
+        noHistory: "কোনো লেনদেন নেই।", noRewards: "কোনো রিওয়ার্ড নেই।",
+        redeemBtn: "রিডিম করুন", costLbl: "খরচ", pendingLbl: "⏳ পেন্ডিং",
+        approvedLbl: "✅ ডেলিভারড", activeLbl: "✅ অ্যাক্টিভ", rejectedLbl: "❌ বাতিল"
+      },
+      hi: {
+        appTitle: "🗺️ लाइव ट्रेज़र हंट", brandShort: "🗺️ ट्रेज़र हंट",
+        loginSub: "खेलने के लिए ईमेल या फ़ोन OTP से लॉगिन करें",
+        namePh: "खिलाड़ी का नाम (नए खाते के लिए)", emailTab: "📧 ईमेल", phoneTab: "📱 फ़ोन OTP",
+        emailPh: "ईमेल पता", passPh: "पासवर्ड (कम से कम 6 अक्षर)",
+        signInBtn: "लॉगिन करें", signUpBtn: "नया खाता बनाएं",
+        phonePh: "फ़ोन नंबर (+919876543210)", otpPh: "6 अंकों का OTP दर्ज करें",
+        sendOtpBtn: "📩 OTP भेजें", verifyOtpBtn: "✅ OTP सत्यापित करें",
+        nearestLootTitle: "💡 सबसे नज़दीकी हिडन लूट", liveLbl: "लाइव",
+        waitBtn: "प्रतीक्षा करें...", scanBtn: "📷 स्कैन",
+        tasksHeading: "📋 दैनिक और विशेष टास्क", walletBalanceLbl: "आपका वॉलेट बैलेंस",
+        ptsWord: "पॉइंट्स", lootsWonLbl: "लूट", tasksDoneLbl: "टास्क",
+        vipPassTitle: "👑 VIP सोशल गेम पास", viewPlansBtn: "प्लान देखें", logoutBtn: "🚪 लॉगआउट",
+        historyHeading: "📜 पॉइंट हिस्ट्री", rewardsHeading: "🎁 रिवॉर्ड स्टोर (कूपन और वाउचर)",
+        myRedeemsHeading: "🧾 मेरे रिडीम", navHome: "होम", navTasks: "टास्क",
+        navWallet: "वॉलेट", navRewards: "रिवॉर्ड", editNameTitle: "✏️ खिलाड़ी का नाम",
+        saveBtn: "सेव करें", closeBtn: "बंद करें", mySubReqsTitle: "मेरे अनुरोध",
+        scanTitle: "📷 गिफ्ट बॉक्स QR स्कैन करें", qrPh: "या गुप्त कोड लिखें", verifyCodeBtn: "✅ कोड सत्यापित करें",
+        congratsTitle: "🎉 बधाई हो!", awesomeBtn: "शानदार!",
+        noActiveLoot: "अभी कोई लाइव लूट नहीं है। पॉइंट्स के लिए टास्क देखें!",
+        waitingLoot: "⏳ नई लूट का इंतज़ार...", noLootBtn: "कोई लाइव लूट नहीं",
+        vipLocked: "🔒 केवल VIP सदस्यों के लिए!", unlockVipBtn: "👑 VIP पास लें",
+        searchingGps: "📡 GPS खोजा जा रहा है...", nearLoot: "✅ बढ़िया! लूट के पास",
+        collectQrBtn: "📷 QR स्कैन करके लूट लें!", collectBtn: "🎁 लूट कलेक्ट करें!",
+        moveCloser: "और पास जाएं", distLbl: "दूरी",
+        freePlan: "🆓 फ्री", vipActive: "✅ आपका VIP पास सक्रिय है!",
+        vipDescFree: "VIP लूट और टास्क अनलॉक करने के लिए पास लें (कोई नकद इनाम नहीं)।",
+        noTasks: "कोई टास्क नहीं है।", claimBtn: "✅ क्लेम", doneBtn: "✓ पूरा हुआ",
+        noHistory: "कोई लेनदेन नहीं।", noRewards: "कोई रिवॉर्ड नहीं।",
+        redeemBtn: "रिडीम करें", costLbl: "लागत", pendingLbl: "⏳ लंबित",
+        approvedLbl: "✅ डिलीवर्ड", activeLbl: "✅ सक्रिय", rejectedLbl: "❌ अस्वीकृत"
+      }
+    };
+
+    let currentLang = localStorage.getItem("th_lang") || "en";
+    const t = (k) => (I18N[currentLang] && I18N[currentLang][k]) || I18N.en[k] || k;
+
+    window.setLanguage = (lang) => {
+      currentLang = I18N[lang] ? lang : "en";
+      localStorage.setItem("th_lang", currentLang);
+      document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === currentLang));
+      document.getElementById("headerLangSelect").value = currentLang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
+      document.querySelectorAll("[data-i18n-ph]").forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
+      if (listenersStarted) {
+        updateGameUIAndMap(); renderTasks(); renderRewards(); renderMyRedemptions(); renderSubPlans(); renderMySubReqs(); updateVipUI();
+      }
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null, mapReady = false, listenersStarted = false, unsubs = [];
+    let playerData = { name: "Player", points: 0, lootsWon: 0, tasksDone: 0, isSubscribed: false };
+    let map, playerMarker = null, playerLat = null, playerLng = null;
+    let activeLoots = [], allTasks = [], claimedTaskIds = new Set();
+    let allRewards = [], myRedemptions = [], myHistory = [], subPlans = [], mySubReqs = [];
+    let nearestLoot = null, nearestDistance = null, mapOverlays = [];
+    let lastPos = null, lastTime = null, suspiciousJump = false, html5QrCode = null;
+    let phoneConfirmationResult = null;
+
+    setLanguage(currentLang);
+
+    window.switchAuthMethod = (method) => {
+      document.getElementById("tabBtnEmail").classList.toggle("active", method === "email");
+      document.getElementById("tabBtnPhone").classList.toggle("active", method === "phone");
+      document.getElementById("emailAuthBox").style.display = method === "email" ? "block" : "none";
+      document.getElementById("phoneAuthBox").style.display = method === "phone" ? "block" : "none";
+    };
+
+    window.loginWithEmail = async () => {
+      const email = document.getElementById("emailInput").value.trim();
+      const pass = document.getElementById("passInput").value;
+      const err = document.getElementById("authErrEmail");
+      err.textContent = "";
+      if (!email || !pass) return (err.textContent = "Enter email & password!");
+      try { await signInWithEmailAndPassword(auth, email, pass); }
+      catch (e) { err.textContent = "❌ " + e.message; }
+    };
+
+    window.registerWithEmail = async () => {
+      const email = document.getElementById("emailInput").value.trim();
+      const pass = document.getElementById("passInput").value;
+      const err = document.getElementById("authErrEmail");
+      err.textContent = "";
+      if (!email || pass.length < 6) return (err.textContent = "Enter valid email & 6+ char password!");
+      try { await createUserWithEmailAndPassword(auth, email, pass); }
+      catch (e) { err.textContent = "❌ " + e.message; }
+    };
+
+    window.sendPhoneOtp = async () => {
+      let phone = document.getElementById("phoneInput").value.trim().replace(/\s+/g, "");
+      const err = document.getElementById("authErrPhone");
+      err.textContent = "";
+      if (/^\d{10}$/.test(phone)) phone = "+91" + phone;
+      if (!phone.startsWith("+")) return (err.textContent = "Include country code (e.g. +919876543210)");
+
+      try {
+        if (!window.recaptchaVerifier) {
+          window.recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", { size: "normal" });
+        }
+        document.getElementById("sendOtpBtn").disabled = true;
+        phoneConfirmationResult = await signInWithPhoneNumber(auth, phone, window.recaptchaVerifier);
+        document.getElementById("otpStepBox").style.display = "block";
+        document.getElementById("sendOtpBtn").style.display = "none";
+      } catch (e) {
+        err.textContent = "❌ " + e.message;
+        document.getElementById("sendOtpBtn").disabled = false;
+        if (window.recaptchaVerifier) {
+          try { window.recaptchaVerifier.clear(); } catch (_) {}
+          window.recaptchaVerifier = null;
+        }
+      }
+    };
+
+    window.verifyPhoneOtp = async () => {
+      const otp = document.getElementById("otpInput").value.trim();
+      const err = document.getElementById("authErrPhone");
+      if (!phoneConfirmationResult || !otp) return (err.textContent = "Enter OTP!");
+      try { await phoneConfirmationResult.confirm(otp); }
+      catch (e) { err.textContent = "❌ Invalid OTP: " + e.message; }
+    };
+
+    window.logoutUser = async () => {
+      await signOut(auth);
+      location.reload();
+    };
+
+    function isUserVip() {
+      if (!playerData?.isSubscribed || !playerData?.subExpiresAt) return false;
+      return (playerData.subExpiresAt.toMillis ? playerData.subExpiresAt.toMillis() : 0) > Date.now();
+    }
+
+    window.switchTab = (tabId) => {
+      document.querySelectorAll(".tab-page").forEach((p) => p.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
+      document.getElementById(tabId).classList.add("active");
+    };
+
+    window.openNameModal = () => {
+      document.getElementById("playerNameInput").value = playerData.name || "";
+      document.getElementById("nameModal").style.display = "flex";
+    };
+
+    window.savePlayerName = async () => {
+      const val = document.getElementById("playerNameInput").value.trim().slice(0, 40);
+      if (!val || !currentUser) return;
+      await setDoc(doc(db, "players", currentUser.uid), { name: val }, { merge: true });
+      closeModal("nameModal");
+    };
+
+    window.openSubModal = () => { document.getElementById("subModal").style.display = "flex"; };
+    window.closeModal = (id) => { document.getElementById(id).style.display = "none"; };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        document.getElementById("authOverlay").style.display = "none";
+        await ensurePlayerDoc(user);
+        if (mapReady && !listenersStarted) startAllListeners();
+      } else {
+        currentUser = null;
+        document.getElementById("authOverlay").style.display = "flex";
+        unsubs.forEach((u) => u()); unsubs = []; listenersStarted = false;
+      }
+    });
+
+    async function ensurePlayerDoc(user) {
+      const ref = doc(db, "players", user.uid);
+      const snap = await getDoc(ref);
+      const typedName = document.getElementById("authNameInput").value.trim().slice(0, 40);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          uid: user.uid,
+          name: typedName || user.email?.split("@")[0] || user.phoneNumber || "Player_" + user.uid.slice(0, 4),
+          contact: user.email || user.phoneNumber || "",
+          points: 0, lootsWon: 0, tasksDone: 0,
+          isSubscribed: false, planName: null, subExpiresAt: null,
+          createdAt: serverTimestamp()
+        });
+      }
+    }
+
+    function bootApp() {
+      map = new google.maps.Map(document.getElementById("map"), {
+        center: { lat: 22.5726, lng: 88.3639 }, zoom: 15, disableDefaultUI: true, zoomControl: true
+      });
+      mapReady = true;
+      startGPSTracking();
+      if (currentUser && !listenersStarted) startAllListeners();
+    }
+    window.bootApp = bootApp;
+    if (window.mapApiReady) bootApp();
+
+    function updateVipUI() {
+      const vip = isUserVip();
+      const badge = document.getElementById("vipBadgeBtn");
+      const wStatus = document.getElementById("walletVipStatus");
+      const desc = document.getElementById("subStatusDesc");
+      const mStatus = document.getElementById("subModalStatus");
+      if (vip) {
+        const dStr = playerData.subExpiresAt.toDate().toLocaleDateString();
+        badge.textContent = "👑 VIP"; badge.classList.add("pill-vip");
+        wStatus.textContent = `👑 ${playerData.planName || "VIP"}`;
+        desc.textContent = `${playerData.planName || "VIP"} (Exp: ${dStr})`;
+        mStatus.innerHTML = `<b style="color:#16a34a;">${t("vipActive")}</b><br>Exp: ${dStr}`;
+      } else {
+        badge.textContent = "👑 VIP"; badge.classList.remove("pill-vip");
+        wStatus.textContent = t("freePlan");
+        desc.textContent = t("vipDescFree");
+        mStatus.textContent = t("vipDescFree");
+      }
+    }
+
+    function startAllListeners() {
+      listenersStarted = true;
+      const uid = currentUser.uid;
+
+      unsubs.push(onSnapshot(doc(db, "players", uid), (snap) => {
+        if (snap.exists()) {
+          playerData = snap.data();
+          document.getElementById("playerNameDisplay").textContent = playerData.name || "Player";
+          document.getElementById("headerPoints").textContent = playerData.points || 0;
+          document.getElementById("walletBalance").textContent = playerData.points || 0;
+          document.getElementById("statLootsWon").textContent = playerData.lootsWon || 0;
+          document.getElementById("statTasksDone").textContent = playerData.tasksDone || 0;
+          updateVipUI(); updateGameUIAndMap(); renderTasks();
+        }
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "loots"), orderBy("createdAt", "desc"), limit(30)), (snap) => {
+        activeLoots = [];
+        snap.forEach((d) => { if (d.data().status === "active") activeLoots.push({ id: d.id, ...d.data() }); });
+        document.getElementById("activeLootCount").textContent = activeLoots.length;
+        updateGameUIAndMap();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "task_claims"), where("uid", "==", uid)), (snap) => {
+        claimedTaskIds = new Set(); snap.forEach((d) => claimedTaskIds.add(d.data().taskId)); renderTasks();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "tasks"), orderBy("createdAt", "desc"), limit(30)), (snap) => {
+        allTasks = []; snap.forEach((d) => allTasks.push({ id: d.id, ...d.data() })); renderTasks();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "point_history"), where("uid", "==", uid)), (snap) => {
+        myHistory = []; snap.forEach((d) => myHistory.push({ id: d.id, ...d.data() }));
+        myHistory.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); renderHistory();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "rewards"), orderBy("createdAt", "desc"), limit(30)), (snap) => {
+        allRewards = []; snap.forEach((d) => allRewards.push({ id: d.id, ...d.data() })); renderRewards();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "redemptions"), where("uid", "==", uid)), (snap) => {
+        myRedemptions = []; snap.forEach((d) => myRedemptions.push({ id: d.id, ...d.data() }));
+        myRedemptions.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); renderMyRedemptions();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "subscription_plans"), orderBy("price", "asc"), limit(20)), (snap) => {
+        subPlans = []; snap.forEach((d) => subPlans.push({ id: d.id, ...d.data() })); renderSubPlans();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "subscription_requests"), where("uid", "==", uid)), (snap) => {
+        mySubReqs = []; snap.forEach((d) => mySubReqs.push({ id: d.id, ...d.data() }));
+        mySubReqs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); renderMySubReqs();
+      }));
+    }
+
+    function startGPSTracking() {
+      const statusEl = document.getElementById("statusText");
+      if (!navigator.geolocation) return (statusEl.textContent = "❌ GPS not supported.");
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude, lng = pos.coords.longitude, now = Date.now();
+          if (lastPos && lastTime) {
+            const dist = getDistanceMeters(lastPos.lat, lastPos.lng, lat, lng), sec = (now - lastTime) / 1000;
+            if (sec > 0 && dist > 100 && dist / sec > 60) {
+              suspiciousJump = true; statusEl.textContent = "⚠️ Suspicious GPS jump!";
+              statusEl.className = "status-line status-error"; return;
+            }
+          }
+          suspiciousJump = false; lastPos = { lat, lng }; lastTime = now; playerLat = lat; playerLng = lng;
+          if (!playerMarker) {
+            playerMarker = new google.maps.Marker({
+              position: { lat, lng }, map,
+              icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#2979ff", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 }
+            });
+            map.setCenter({ lat, lng });
+          } else playerMarker.setPosition({ lat, lng });
+          updateGameUIAndMap();
+        },
+        () => { statusEl.className = "status-line status-error"; statusEl.textContent = "⚠️ Enable GPS / Location permission."; },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
+    }
+
+    function updateGameUIAndMap() {
+      const clueEl = document.getElementById("clueText"), prizeEl = document.getElementById("prizeText");
+      const statusEl = document.getElementById("statusText"), collectBtn = document.getElementById("collectBtn");
+      mapOverlays.forEach((o) => o.setMap(null)); mapOverlays = [];
+
+      if (activeLoots.length === 0) {
+        nearestLoot = null; nearestDistance = null;
+        clueEl.textContent = t("noActiveLoot"); prizeEl.textContent = "";
+        statusEl.textContent = t("waitingLoot"); statusEl.className = "status-line";
+        collectBtn.disabled = true; collectBtn.classList.remove("active"); collectBtn.textContent = t("noLootBtn");
+        return;
+      }
+
+      nearestLoot = activeLoots[0]; nearestDistance = Infinity;
+      activeLoots.forEach((loot) => {
+        const zRad = loot.zoneRadius || 180, cRad = loot.collectRadius || 30;
+        mapOverlays.push(new google.maps.Circle({
+          strokeColor: "#f59e0b", strokeOpacity: 0.9, strokeWeight: 2, fillColor: "#fbbf24", fillOpacity: 0.22,
+          map, center: { lat: loot.lat, lng: loot.lng }, radius: zRad
+        }));
+        if (playerLat !== null) {
+          const d = getDistanceMeters(playerLat, playerLng, loot.lat, loot.lng);
+          if (d < nearestDistance) { nearestDistance = d; nearestLoot = loot; }
+          if (d <= cRad) mapOverlays.push(new google.maps.Marker({ position: { lat: loot.lat, lng: loot.lng }, map, animation: google.maps.Animation.BOUNCE }));
+        }
+      });
+
+      const targetRad = nearestLoot.collectRadius || 30, pts = nearestLoot.points || 0;
+      const hasQr = Boolean(nearestLoot.secretCode), lockedByVip = Boolean(nearestLoot.vipOnly) && !isUserVip();
+      clueEl.textContent = nearestLoot.clue;
+      prizeEl.textContent = `🎁 ${nearestLoot.prize}${pts > 0 ? ` (+${pts} ${t("ptsWord")})` : ""}${nearestLoot.vipOnly ? " • 👑 VIP" : ""}${hasQr ? " • 🔒 QR" : ""}`;
+
+      if (lockedByVip) {
+        statusEl.textContent = t("vipLocked"); statusEl.className = "status-line status-error";
+        collectBtn.disabled = false; collectBtn.classList.add("active"); collectBtn.textContent = t("unlockVipBtn"); return;
+      }
+      if (playerLat === null) return (statusEl.textContent = t("searchingGps"));
+
+      if (!suspiciousJump && nearestDistance <= targetRad) {
+        statusEl.textContent = `${t("nearLoot")} (${nearestDistance.toFixed(1)}m)`;
+        statusEl.className = "status-line status-ready";
+        collectBtn.disabled = false; collectBtn.classList.add("active");
+        collectBtn.textContent = hasQr ? t("collectQrBtn") : t("collectBtn");
+      } else {
+        statusEl.textContent = `📍 ${t("distLbl")}: ${nearestDistance.toFixed(1)}m`;
+        statusEl.className = "status-line";
+        collectBtn.disabled = true; collectBtn.classList.remove("active");
+        collectBtn.textContent = `${t("moveCloser")} (${targetRad}m)`;
+      }
+    }
+
+    window.handleLootAction = () => {
+      if (!nearestLoot || suspiciousJump) return;
+      if (nearestLoot.vipOnly && !isUserVip()) return openSubModal();
+      const targetRad = nearestLoot.collectRadius || 30;
+      if (nearestDistance === null || nearestDistance > targetRad) return;
+      if (nearestLoot.secretCode) openQrScanner(); else claimLootInFirebase(nearestLoot);
+    };
+
+    window.openQrScanner = async () => {
+      document.getElementById("manualQrInput").value = "";
+      document.getElementById("scanModal").style.display = "flex";
+      try {
+        html5QrCode = new Html5Qrcode("qr-reader");
+        await html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 210, height: 210 } },
+          async (decoded) => { await closeQrScanner(); verifyAndProcessQr(decoded.trim()); }, () => {});
+      } catch (e) {
+        document.getElementById("qr-reader").innerHTML = "<p style='color:#dc2626;font-size:12px;text-align:center;padding:8px;'>Camera unavailable. Enter code below.</p>";
+      }
+    };
+
+    window.closeQrScanner = async () => {
+      document.getElementById("scanModal").style.display = "none";
+      if (html5QrCode) { try { await html5QrCode.stop(); html5QrCode.clear(); } catch (_) {} html5QrCode = null; }
+    };
+
+    window.submitManualQr = async () => {
+      const code = document.getElementById("manualQrInput").value.trim();
+      if (!code) return;
+      await closeQrScanner(); verifyAndProcessQr(code);
+    };
+
+    function verifyAndProcessQr(code) {
+      if (!nearestLoot) return alert(t("noLootBtn"));
+      if (nearestLoot.vipOnly && !isUserVip()) return openSubModal();
+      const targetRad = nearestLoot.collectRadius || 30;
+      if (nearestDistance === null || nearestDistance > targetRad) return alert(`${t("moveCloser")} (${targetRad}m)`);
+      if (nearestLoot.secretCode && code.toLowerCase() !== nearestLoot.secretCode.toLowerCase()) return alert("❌ Wrong QR Code!");
+      claimLootInFirebase(nearestLoot);
+    }
+
+    async function claimLootInFirebase(loot) {
+      const lootRef = doc(db, "loots", loot.id), playerRef = doc(db, "players", currentUser.uid);
+      const pName = (playerData.name || "Player").slice(0, 40);
+      try {
+        const res = await runTransaction(db, async (tx) => {
+          const lSnap = await tx.get(lootRef), pSnap = await tx.get(playerRef);
+          if (!lSnap.exists() || lSnap.data().status !== "active") throw new Error("CLAIMED");
+          const pts = Number(lSnap.data().points || 0);
+          const curPts = pSnap.exists() ? Number(pSnap.data().points || 0) : 0;
+          const curWon = pSnap.exists() ? Number(pSnap.data().lootsWon || 0) : 0;
+          tx.update(lootRef, { status: "claimed", claimedBy: pName, claimedByUid: currentUser.uid, claimedAt: serverTimestamp() });
+          tx.set(playerRef, { points: curPts + pts, lootsWon: curWon + 1 }, { merge: true });
+          return { prize: lSnap.data().prize, points: pts };
+        });
+        if (res.points > 0) await addDoc(collection(db, "point_history"), { uid: currentUser.uid, amount: res.points, type: "plus", reason: "Loot: " + res.prize, createdAt: serverTimestamp() });
+        document.getElementById("winMessage").innerHTML = `<strong>${escapeHtml(pName)}</strong><br>🎁 <b>${escapeHtml(res.prize)}</b>` + (res.points > 0 ? `<br>💰 +${res.points} ${t("ptsWord")}` : "");
+        document.getElementById("winModal").style.display = "flex";
+      } catch (e) { alert("❌ Already claimed or error: " + e.message); }
+    }
+
+    function renderTasks() {
+      const el = document.getElementById("tasksList");
+      if (allTasks.length === 0) return (el.innerHTML = `<p style='color:#6b7280;font-size:13px;'>${t("noTasks")}</p>`);
+      const vip = isUserVip();
+      el.innerHTML = allTasks.map((tk) => {
+        const done = claimedTaskIds.has(tk.id), locked = Boolean(tk.vipOnly) && !vip;
+        return `<div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><h3>${escapeHtml(tk.title)}</h3>${tk.vipOnly ? `<span class="vip-tag">👑 VIP</span>` : ""}</div>
+          <p>${escapeHtml(tk.description)}</p>
+          <div class="card-footer">
+            <span class="point-tag">+${tk.points} ${t("ptsWord")}</span>
+            <div style="display:flex;gap:6px;">
+              ${tk.link && !locked ? `<a href="${escapeHtml(tk.link)}" target="_blank" class="btn-sm btn-outline">🔗 Link</a>` : ""}
+              <button class="btn-sm ${done ? "btn-disabled" : (locked ? "btn-gold" : "btn-purple")}" ${done ? "disabled" : ""} onclick="${locked ? "openSubModal()" : `claimTask('${tk.id}')`}">
+                ${done ? t("doneBtn") : (locked ? "🔒 VIP" : t("claimBtn"))}
+              </button>
+            </div>
+          </div></div>`;
+      }).join("");
+    }
+
+    window.claimTask = async (taskId) => {
+      const tk = allTasks.find((x) => x.id === taskId);
+      if (!tk || claimedTaskIds.has(taskId)) return;
+      if (tk.vipOnly && !isUserVip()) return openSubModal();
+      if (tk.verifyCode) {
+        const c = prompt("Enter verification code:");
+        if (!c || c.trim().toLowerCase() !== tk.verifyCode.toLowerCase()) return alert("❌ Wrong code!");
+      }
+      const claimRef = doc(db, "task_claims", `${currentUser.uid}_${taskId}`), playerRef = doc(db, "players", currentUser.uid);
+      try {
+        await runTransaction(db, async (tx) => {
+          if ((await tx.get(claimRef)).exists()) throw new Error("DONE");
+          const pSnap = await tx.get(playerRef);
+          tx.set(claimRef, { uid: currentUser.uid, taskId, claimedAt: serverTimestamp() });
+          tx.set(playerRef, { points: (pSnap.data()?.points || 0) + Number(tk.points || 0), tasksDone: (pSnap.data()?.tasksDone || 0) + 1 }, { merge: true });
+        });
+        await addDoc(collection(db, "point_history"), { uid: currentUser.uid, amount: Number(tk.points || 0), type: "plus", reason: "Task: " + tk.title, createdAt: serverTimestamp() });
+        alert(`🎉 +${tk.points} ${t("ptsWord")}!`);
+      } catch (e) { alert("❌ " + e.message); }
+    };
+
+    function renderSubPlans() {
+      const el = document.getElementById("subPlansList");
+      if (subPlans.length === 0) return (el.innerHTML = "<p style='color:#6b7280;font-size:13px;text-align:center;'>No plans yet.</p>");
+      el.innerHTML = subPlans.map((p) => `<div class="card" style="background:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b>👑 ${escapeHtml(p.name)}</b><span class="point-tag">₹${p.price} / ${p.days}d</span></div>
+        <p style="margin-bottom:6px;">${escapeHtml(p.description)}</p>
+        ${p.payInstruction ? `<p style="font-size:12px;color:#2563eb;margin-bottom:8px;">💳 ${escapeHtml(p.payInstruction)}</p>` : ""}
+        <button class="btn-full btn-gold" style="padding:8px;font-size:13px;" onclick="requestSubscription('${p.id}')">Request VIP Pass</button>
+      </div>`).join("");
+    }
+
+    window.requestSubscription = async (planId) => {
+      const plan = subPlans.find((p) => p.id === planId);
+      if (!plan) return;
+      const refId = prompt(`Enter Payment Reference ID for "${plan.name}" (₹${plan.price}):`);
+      if (!refId || !refId.trim()) return;
+      try {
+        await addDoc(collection(db, "subscription_requests"), {
+          uid: currentUser.uid, playerName: playerData.name || "Player",
+          planId: plan.id, planName: plan.name, price: plan.price, days: plan.days,
+          paymentRef: refId.trim(), status: "pending", createdAt: serverTimestamp()
+        });
+        alert("✅ Request sent!");
+      } catch (e) { alert("❌ " + e.message); }
+    };
+
+    function renderMySubReqs() {
+      const el = document.getElementById("mySubReqList");
+      el.innerHTML = mySubReqs.length === 0 ? "" : mySubReqs.map((r) => `<div class="history-item">
+        <div><b>${escapeHtml(r.planName)}</b> (₹${r.price})<br><small>Ref: ${escapeHtml(r.paymentRef)}</small></div>
+        <span class="point-tag">${r.status === "approved" ? t("activeLbl") : (r.status === "rejected" ? t("rejectedLbl") : t("pendingLbl"))}</span>
+      </div>`).join("");
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyList");
+      el.innerHTML = myHistory.length === 0 ? `<p style='color:#6b7280;font-size:13px;'>${t("noHistory")}</p>` : myHistory.map((h) => `<div class="history-item">
+        <div>${escapeHtml(h.reason)}</div><div class="${h.type === "minus" ? "amt-minus" : "amt-plus"}">${h.type === "minus" ? "-" : "+"}${h.amount}</div>
+      </div>`).join("");
+    }
+
+    function renderRewards() {
+      const el = document.getElementById("rewardsList");
+      el.innerHTML = allRewards.length === 0 ? `<p style='color:#6b7280;font-size:13px;'>${t("noRewards")}</p>` : allRewards.map((r) => `<div class="card">
+        <h3>🎁 ${escapeHtml(r.title)}</h3><p>${escapeHtml(r.description)}</p>
+        <div class="card-footer"><span class="point-tag">${t("costLbl")}: ${r.cost} ${t("ptsWord")}</span>
+        <button class="btn-sm btn-green" onclick="redeemReward('${r.id}')">${t("redeemBtn")}</button></div>
+      </div>`).join("");
+    }
+
+    window.redeemReward = async (id) => {
+      const r = allRewards.find((x) => x.id === id);
+      if (!r || (playerData.points || 0) < r.cost) return alert("❌ Not enough points!");
+      if (!confirm(`${r.cost} ${t("ptsWord")} -> ${r.title}?`)) return;
+      const playerRef = doc(db, "players", currentUser.uid);
+      try {
+        await runTransaction(db, async (tx) => {
+          const cur = (await tx.get(playerRef)).data()?.points || 0;
+          if (cur < r.cost) throw new Error("LOW");
+          tx.update(playerRef, { points: cur - r.cost });
+        });
+        await addDoc(collection(db, "redemptions"), { uid: currentUser.uid, playerName: playerData.name || "Player", rewardTitle: r.title, cost: r.cost, status: "pending", createdAt: serverTimestamp() });
+        await addDoc(collection(db, "point_history"), { uid: currentUser.uid, amount: r.cost, type: "minus", reason: "Reward: " + r.title, createdAt: serverTimestamp() });
+        alert("✅ Redeemed!");
+      } catch (e) { alert("❌ " + e.message); }
+    };
+
+    function renderMyRedemptions() {
+      const el = document.getElementById("myRedemptionsList");
+      el.innerHTML = myRedemptions.length === 0 ? "" : myRedemptions.map((r) => `<div class="history-item">
+        <div><b>${escapeHtml(r.rewardTitle)}</b><br><small>-${r.cost} ${t("ptsWord")}</small></div>
+        <span class="point-tag">${r.status === "approved" ? t("approvedLbl") : t("pendingLbl")}</span>
+      </div>`).join("");
+    }
+
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000, dLat = ((lat2 - lat1) * Math.PI) / 180, dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function escapeHtml(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  </script>
+
+  <script async src="https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&callback=initMap"></script>
+</body>
+</html>
